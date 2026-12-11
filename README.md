@@ -2,6 +2,12 @@
 
 Penyedia layanan API Wrapper cuaca berbasis Node.js dan Express.js yang terintegrasi dengan Visual Crossing Weather API, dilengkapi sistem in-memory caching Redis, rate limiting, dan validasi input.
 
+## Live Deployment
+* **Base URL:** `https://weather-api-wrapper-rust.vercel.app`
+* **Health Check:** `https://weather-api-wrapper-rust.vercel.app/health`
+* **Sample Weather Endpoint:** `https://weather-api-wrapper-rust.vercel.app/weather/Jakarta`
+
+
 ## Fitur Utama
 * **Weather Data Wrapping:** Mengambil data cuaca aktual dan mentransformasi format respon menjadi ringkas.
 * **In-Memory Caching (Redis):** Mengoptimalkan performa response dan menghemat kuota panggil API luar dengan TTL 12 jam.
