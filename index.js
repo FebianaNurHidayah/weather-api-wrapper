@@ -1,5 +1,5 @@
 // File: index.js
-// Fungsi: Konfigurasi Express app dengan lapisan keamanan Helmet, CORS, dan Rate Limiter
+// Fungsi: Konfigurasi Express app dengan Security Middleware dan Deep Health Check
 
 const express = require('express');
 const helmet = require('helmet');
@@ -40,12 +40,53 @@ app.use(async (req, res, next) => {
   next();
 });
 
+// Root Endpoint
 app.get('/', (req, res) => {
   res.status(200).json({
     message: "Weather API is running"
   });
 });
 
+// Deep Health Check Endpoint
+app.get('/health', async (req, res) => {
+  try {
+    // Uji koneksi aktif ke Redis Server
+    const redisPing = await redisClient.ping();
+    const isRedisHealthy = redisPing === 'PONG';
+
+    if (!isRedisHealthy) {
+      return res.status(503).json({
+        status: "ERROR",
+        timestamp: new Date().toISOString(),
+        uptime: Math.floor(process.uptime()),
+        dependencies: {
+          redis: "disconnected"
+        }
+      });
+    }
+
+    res.status(200).json({
+      status: "OK",
+      timestamp: new Date().toISOString(),
+      uptime: Math.floor(process.uptime()),
+      dependencies: {
+        redis: "connected"
+      }
+    });
+  } catch (error) {
+    res.status(503).json({
+      status: "ERROR",
+      timestamp: new Date().toISOString(),
+      uptime: Math.floor(process.uptime()),
+      dependencies: {
+        redis: "disconnected",
+        error: error.message
+      }
+    });
+  }
+});
+
+// Weather Routes
 app.use('/weather', weatherRoutes);
 
 if (process.env.VERCEL !== '1') {
