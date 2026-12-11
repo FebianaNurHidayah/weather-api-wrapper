@@ -1,5 +1,5 @@
 // File: index.js
-// Fungsi: Konfigurasi Express app dengan Security Middleware dan Deep Health Check
+// Fungsi: Entry point server dengan Security, Deep Health Check, & Graceful Shutdown
 
 const express = require('express');
 const helmet = require('helmet');
@@ -50,7 +50,6 @@ app.get('/', (req, res) => {
 // Deep Health Check Endpoint
 app.get('/health', async (req, res) => {
   try {
-    // Uji koneksi aktif ke Redis Server
     const redisPing = await redisClient.ping();
     const isRedisHealthy = redisPing === 'PONG';
 
@@ -89,10 +88,39 @@ app.get('/health', async (req, res) => {
 // Weather Routes
 app.use('/weather', weatherRoutes);
 
+// Jalankan server HTTP & Graceful Shutdown saat berjalan di lokal / container
 if (process.env.VERCEL !== '1') {
-  app.listen(config.PORT, () => {
-    console.log(`Server running on http://localhost:${config.PORT}`);
+  const server = app.listen(config.PORT, () => {
+    console.log(`[SERVER] Server berjalan di port ${config.PORT}`);
   });
+
+  const gracefulShutdown = async (signal) => {
+    console.log(`\n[SHUTDOWN] Menerima sinyal ${signal}. Memulai graceful shutdown...`);
+
+    server.close(async () => {
+      console.log('[SERVER] Server HTTP berhasil ditutup.');
+
+      try {
+        if (redisClient.isOpen) {
+          await redisClient.quit();
+          console.log('[REDIS] Koneksi Redis berhasil ditutup.');
+        }
+        process.exit(0);
+      } catch (error) {
+        console.error('[SHUTDOWN ERROR] Gagal menutup koneksi Redis:', error.message);
+        process.exit(1);
+      }
+    });
+
+    // Pengaman: Paksa berhenti jika proses shutdown melebihi 10 detik
+    setTimeout(() => {
+      console.error('[SHUTDOWN] Batas waktu habis, memaksa keluar...');
+      process.exit(1);
+    }, 10000);
+  };
+
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 }
 
 module.exports = app;
